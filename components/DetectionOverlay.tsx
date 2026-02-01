@@ -23,12 +23,24 @@ export default function DetectionOverlay({
 
   const color = getColorByHazard(hazardLevel)
 
+  // IMPORTANT: Backend returns detections in 640x640 space (after preprocessing)
+  // So we ALWAYS use 640x640 as viewBox, not the video dimensions
+  // The SVG will scale to fill the container
+  const DETECTION_SPACE_SIZE = 640
+
   return (
     <svg 
-      className="detection-overlay" 
-      width={imageWidth} 
-      height={imageHeight}
-      viewBox={`0 0 ${imageWidth} ${imageHeight}`}
+      className="detection-overlay w-full h-full" 
+      width="100%" 
+      height="100%"
+      viewBox={`0 0 ${DETECTION_SPACE_SIZE} ${DETECTION_SPACE_SIZE}`}
+      preserveAspectRatio="none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        zIndex: 10
+      }}
     >
       {detections.map((detection, index) => {
         const { x1, y1, x2, y2 } = detection.bbox

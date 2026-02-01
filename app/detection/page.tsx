@@ -65,6 +65,65 @@ export default function DetectionPage() {
     }
   }
 
+  const handleRealtimeDetection = (result: any) => {
+    // Handle detection results from backend
+    // Backend v5.0 returns: {detections, compliance, stf, timestamp}
+    // NOTE: Backend returns detections in 640x640 space, but video is variable size
+    // We don't need to scale because the SVG viewBox already handles it
+    
+    console.log('[Real-time] Detection result:', result)
+    console.log('[Real-time] Result keys:', Object.keys(result))
+    console.log('[Real-time] Detections array:', result.detections)
+    console.log('[Real-time] Detections count:', result.detections ? result.detections.length : 'undefined')
+    
+    try {
+      // Check if result has compliance (PPE detection)
+      if (result.compliance) {
+        // PPE Detection Response
+        // Only update detections if we have some, otherwise keep last detection
+        if (result.detections && result.detections.length > 0) {
+          console.log(`[Real-time] ✅ Setting detections: ${result.detections.length} objects`)
+          for (let i = 0; i < result.detections.length; i++) {
+            const det = result.detections[i]
+            console.log(`  [${i}] ${det.class_name}: ${(det.confidence*100).toFixed(1)}% @ ${JSON.stringify(det.bbox)}`)
+          }
+          // Keep detections as-is, SVG viewBox handles the scaling
+          setDetections(result.detections)
+        } else {
+          console.log('[Real-time] ⚠️ No objects in this frame, keeping previous detections')
+        }
+        setCompliance(result.compliance)
+        
+        // Update session stats for PPE
+        setSessionStats(prev => {
+          const newViolations = result.compliance.hazard_level !== 'Low' && result.compliance.hazard_level !== 'Unknown' ? 1 : 0
+          return {
+            totalScans: prev.totalScans + 1,
+            violations: prev.violations + newViolations,
+            avgCompliance: ((prev.avgCompliance * prev.totalScans) + result.compliance.compliance_rate) / (prev.totalScans + 1)
+          }
+        })
+
+        // Add to recent events (only if worker detected)
+        if (result.compliance.has_worker) {
+          const newEvent: RecentEvent = {
+            id: Date.now(),
+            timestamp: new Date().toISOString(),
+            message: result.compliance.alert_message,
+            level: result.compliance.hazard_level
+          }
+          setRecentEvents(prev => [newEvent, ...prev].slice(0, 10))
+        }
+      } else if (result.stf) {
+        // STF Detection Response (STF field contains hazard info)
+        setDetections([]) // Clear PPE detections when showing STF
+        setCompliance(null)
+      }
+    } catch (error) {
+      console.error('Error handling realtime detection:', error)
+    }
+  }
+
   return (
     <div className="min-h-screen pt-20 px-4 pb-12 bg-gradient-to-br from-gray-50 via-blue-50 to-emerald-50">
       <div className="container mx-auto">
@@ -80,7 +139,7 @@ export default function DetectionPage() {
             Real-time PPE compliance dan hazard detection menggunakan AI Computer Vision
           </p>
           <p className="text-sm text-gray-500">
-            Powered by YOLOv12 (95.1% accuracy) & Faster R-CNN (98% worker detection)
+            Powered by YOLOv12 Medium (95.88% F1-Score PPE, 17.3ms) & YOLOv12 Nano (78.53% F1-Score STF, 11.3ms) - Safety Competition 2026
           </p>
         </div>
 
@@ -98,7 +157,7 @@ export default function DetectionPage() {
                 <p className="text-sm text-gray-600">
                   Detect helmet, safety vest, safety shoes, dan worker compliance status
                 </p>
-                <p className="text-xs text-emerald-600 font-semibold mt-2">✓ 95%+ Accuracy</p>
+                <p className="text-xs text-emerald-600 font-semibold mt-2">✓ 95.88% F1-Score (YOLOv12 Medium)</p>
               </div>
             </div>
           </div>
@@ -115,7 +174,7 @@ export default function DetectionPage() {
                 <p className="text-sm text-gray-600">
                   Identifikasi Slip, Trip, Fall hazards menggunakan texture analysis
                 </p>
-                <p className="text-xs text-yellow-600 font-semibold mt-2">✓ Advanced Detection</p>
+                <p className="text-xs text-yellow-600 font-semibold mt-2">✓ 78.53% F1-Score (YOLOv12 Nano)</p>
               </div>
             </div>
           </div>
@@ -163,6 +222,8 @@ export default function DetectionPage() {
                 hazardLevel={compliance?.hazard_level || 'Low'}
                 isDetecting={isDetecting}
                 onCapture={handleCapture}
+                onRealtimeDetection={handleRealtimeDetection}
+                detectionMode={detectionMode}
               />
               
               {isDetecting && (
@@ -172,12 +233,113 @@ export default function DetectionPage() {
               )}
             </div>
 
-            {/* Detection Results */}
-            {detections.length > 0 && (
+            {/* Detection Results for PPE */}
+            {detectionMode === 'ppe' && detections.length > 0 && (
               <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
                 <div className="flex items-center space-x-3 mb-6">
                   <Eye className="w-6 h-6 text-blue-600" />
-                  <h3 className="text-xl font-bold text-gray-900">Detection Results</h3>
+                  <h3 className="text-xl font-bold text-gray-900">PPE Detection Results</h3>
+                </div>
+                <div className="space-y-4">
+                  {detections.map((detection, index) => (
+                    <div key={index}>
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-sm font-semibold text-gray-700">{detection.class_name}</span>
+                        <span className="text-sm font-bold text-gray-900">
+                          {(detection.confidence * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                      <ProgressBar
+                        label=""
+                        value={detection.confidence * 100}
+                        color={detection.confidence > 0.9 ? 'emerald' : detection.confidence > 0.7 ? 'yellow' : 'red'}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STF Hazard Details */}
+            {detectionMode === 'stf' && compliance && (
+              <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+                <div className="flex items-center space-x-3 mb-6">
+                  <AlertTriangle className="w-6 h-6 text-yellow-600" />
+                  <h3 className="text-xl font-bold text-gray-900">STF Hazard Analysis</h3>
+                </div>
+
+                {/* Risk Level Summary */}
+                <div className="grid grid-cols-3 gap-4 mb-6">
+                  <div className={`p-4 rounded-lg text-center ${
+                    compliance.hazard_level === 'High' 
+                      ? 'bg-red-50 border border-red-300' 
+                      : compliance.hazard_level === 'Medium'
+                      ? 'bg-yellow-50 border border-yellow-300'
+                      : 'bg-emerald-50 border border-emerald-300'
+                  }`}>
+                    <p className="text-xs font-semibold text-gray-600 mb-1">OVERALL RISK</p>
+                    <p className={`text-2xl font-bold ${
+                      compliance.hazard_level === 'High'
+                        ? 'text-red-600'
+                        : compliance.hazard_level === 'Medium'
+                        ? 'text-yellow-600'
+                        : 'text-emerald-600'
+                    }`}>
+                      {compliance.hazard_level}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-lg bg-blue-50 border border-blue-300 text-center">
+                    <p className="text-xs font-semibold text-gray-600 mb-1">SAFETY SCORE</p>
+                    <p className="text-2xl font-bold text-blue-600">{compliance.compliance_rate.toFixed(0)}%</p>
+                  </div>
+                  <div className="p-4 rounded-lg bg-gray-50 border border-gray-300 text-center">
+                    <p className="text-xs font-semibold text-gray-600 mb-1">RECOMMENDATION</p>
+                    <p className="text-xs font-semibold text-gray-700">{compliance.alert_message.split(':')[0]}</p>
+                  </div>
+                </div>
+
+                {/* Hazard Details */}
+                {compliance.has_worker && (
+                  <div className="space-y-3">
+                    <p className="text-sm font-semibold text-gray-700 mb-3">Detected Hazards:</p>
+                    <div className="space-y-3">
+                      {/* Show detailed hazards info from the response */}
+                      {compliance.compliance_rate === 100 && (
+                        <div className="p-4 rounded-lg bg-emerald-50 border-l-4 border-emerald-500">
+                          <p className="text-sm font-bold text-emerald-700">✓ No Hazards Detected</p>
+                          <p className="text-xs text-emerald-600 mt-1">Area appears safe from STF risks</p>
+                        </div>
+                      )}
+                      {compliance.compliance_rate === 50 && (
+                        <div className="p-4 rounded-lg bg-yellow-50 border-l-4 border-yellow-500">
+                          <p className="text-sm font-bold text-yellow-700">⚠ Moderate Hazards</p>
+                          <p className="text-xs text-yellow-600 mt-1">{compliance.alert_message}</p>
+                        </div>
+                      )}
+                      {compliance.compliance_rate === 0 && (
+                        <div className="p-4 rounded-lg bg-red-50 border-l-4 border-red-500">
+                          <p className="text-sm font-bold text-red-700">❌ High Risk Hazards</p>
+                          <p className="text-xs text-red-600 mt-1">{compliance.alert_message}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {!compliance.has_worker && (
+                  <div className="p-4 rounded-lg bg-gray-50 border border-gray-300 text-center">
+                    <p className="text-sm text-gray-600">No hazards detected in current frame</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Detection Results */}
+            {detectionMode === 'ppe' && detections.length > 0 && (
+              <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200">
+                <div className="flex items-center space-x-3 mb-6">
+                  <Eye className="w-6 h-6 text-blue-600" />
+                  <h3 className="text-xl font-bold text-gray-900">PPE Detection Results</h3>
                 </div>
                 <div className="space-y-4">
                   {detections.map((detection, index) => (

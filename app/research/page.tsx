@@ -25,20 +25,20 @@ export default function ResearchPage() {
     },
     {
       icon: Zap,
-      title: '95.1% Akurasi',
-      description: 'YOLOv12 mencapai F1-Score tertinggi untuk helmet detection',
+      title: '95.88% F1-Score',
+      description: 'YOLOv12 Medium mencapai F1-Score tertinggi untuk PPE detection (Safety Competition 2026)',
       color: 'emerald'
     }
   ]
 
   const findings = [
     {
-      title: 'PPE Detection Excellence',
+      title: 'Model Performance Comparison',
       stats: [
-        { label: 'Helmet Detection', value: '95.1%', model: 'YOLOv12' },
-        { label: 'Safety Vest', value: '95.4%', model: 'YOLOv12' },
-        { label: 'Safety Shoes', value: '92.6%', model: 'YOLOv12' },
-        { label: 'Worker Detection', value: '93.4%', model: 'YOLOv12' }
+        { label: 'YOLOv12 Nano (STF)', value: '78.53%', model: 'F1-Score - Best STF' },
+        { label: 'YOLOv12 Small', value: '95.63%', model: 'F1-Score (PPE)' },
+        { label: 'YOLOv12 Medium', value: '95.88%', model: 'F1-Score (PPE) - BEST' },
+        { label: 'Faster R-CNN', value: '51.43%', model: 'F1-Score (STF) - Benchmark' }
       ],
       bgColor: 'emerald'
     }
@@ -160,9 +160,10 @@ export default function ResearchPage() {
                   <h3 className="font-bold text-gray-900 mb-3 text-lg">Models Evaluated</h3>
                   <div className="space-y-2">
                     {[
-                      { name: 'YOLOv12', desc: 'Real-time single-shot detector - BEST PERFORMER' },
-                      { name: 'Faster R-CNN', desc: 'Region-based CNN approach - Strong on structured detection' },
-                      { name: 'Baseline Model', desc: 'Lightweight reference model' }
+                      { name: 'YOLOv12 Nano', desc: 'Baseline: Paling ringan untuk embedded systems' },
+                      { name: 'YOLOv12 Small', desc: 'Balanced: Tengah-tengah antara akurasi & performa' },
+                      { name: 'YOLOv12 Medium', desc: 'Complex: Arsitektur rumit dengan akurasi tertinggi - BEST PERFORMER' },
+                      { name: 'Faster R-CNN', desc: 'Benchmark: Two-stage detector untuk perbandingan algoritma' }
                     ].map((m, idx) => (
                       <div key={idx} className="p-3 bg-emerald-50 border border-emerald-200 rounded">
                         <p className="font-semibold text-emerald-900">{m.name}</p>
@@ -189,19 +190,19 @@ export default function ResearchPage() {
               </div>
               <div className="space-y-4">
                 <div className="bg-white/20 rounded p-3">
-                  <p className="text-sm opacity-90">Helmet Detection</p>
-                  <p className="text-3xl font-bold">95.1%</p>
-                  <p className="text-xs opacity-75">YOLOv12 F1-Score</p>
+                  <p className="text-sm opacity-90">PPE Detection</p>
+                  <p className="text-3xl font-bold">95.88%</p>
+                  <p className="text-xs opacity-75">YOLOv12 Medium F1-Score</p>
                 </div>
                 <div className="bg-white/20 rounded p-3">
-                  <p className="text-sm opacity-90">Worker Accuracy</p>
-                  <p className="text-3xl font-bold">93.4%</p>
-                  <p className="text-xs opacity-75">Faster R-CNN</p>
+                  <p className="text-sm opacity-90">STF Detection</p>
+                  <p className="text-3xl font-bold">78.53%</p>
+                  <p className="text-xs opacity-75">YOLOv12 Nano F1-Score</p>
                 </div>
                 <div className="bg-white/20 rounded p-3">
-                  <p className="text-sm opacity-90">Safety Vest</p>
-                  <p className="text-3xl font-bold">95.4%</p>
-                  <p className="text-xs opacity-75">YOLOv12</p>
+                  <p className="text-sm opacity-90">Fastest Inference</p>
+                  <p className="text-3xl font-bold">8.2ms</p>
+                  <p className="text-xs opacity-75\">YOLOv12 Small</p>
                 </div>
               </div>
             </div>
@@ -278,7 +279,7 @@ export default function ResearchPage() {
                 email: '222313008@stis.ac.id'
               },
               {
-                name: 'Nur Nai\'mah Ma\'ruf',
+                name: 'Nur Na\'Imah Ma\'r]Ruf',
                 role: 'Co-Researcher',
                 email: '222313302@stis.ac.id'
               },
